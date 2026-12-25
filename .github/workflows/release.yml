@@ -220,7 +220,7 @@ jobs:
           fi
           while IFS= read -r commit; do
             files="$(git ls-tree -r --name-only "$commit")"
-            if printf '%s\n' "$files" | grep -Ev '^(\.github/workflows/release\.yml|LICENSE|README\.md|install(-testy|-nightly)?\.sh|install(-nightly)?\.ps1)$' | grep -q .; then
+            if printf '%s\n' "$files" | grep -Ev '^(\.github/workflows/release\.yml|LICENSE|README\.md|install(-testy|-nightly|-pr)?\.sh|install(-nightly)?\.ps1)$' | grep -q .; then
               echo "Public repository history contains unexpected files; refusing to publish." >&2
               exit 1
             fi
@@ -409,7 +409,7 @@ jobs:
             echo "This package version is already published to npm." >&2
             exit 1
           fi
-          npm publish "$tarball" --access public --tag latest --registry https://registry.npmjs.org/ --loglevel=silent --logs-max=0
+          npm publish "$tarball" --access public --tag latest --registry https://registry.npmjs.org/ --logs-max=0
           published_version="$(npm view "@compressius/cmx@${CMX_RELEASE_VERSION#v}" version --registry https://registry.npmjs.org/)"
           latest_version="$(npm view @compressius/cmx dist-tags.latest --registry https://registry.npmjs.org/)"
           test "$published_version" = "${CMX_RELEASE_VERSION#v}"
