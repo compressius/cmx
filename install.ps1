@@ -6,7 +6,7 @@ param(
 $ErrorActionPreference = 'Stop'
 if ($env:OS -ne 'Windows_NT') { throw 'This installer requires Windows.' }
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-$releaseVersion = 'v0.3.33'
+$releaseVersion = 'v0.3.34'
 if (!$Version) { $Version = $releaseVersion }
 if ($Version -notmatch '^v\d+\.\d+\.\d+(-nightly\.\d{14}\.[0-9a-f]+)?$') {
     throw 'Download a published CMX installer from https://compressi.us/install.ps1.'
@@ -72,21 +72,22 @@ try {
     $shortcut.WorkingDirectory = $InstallDir
     $shortcut.Description = 'CMX context compression gateway'
     $shortcut.Save()
-    & $target --version
+    $versionOut = (& $target --version)
     if ($LASTEXITCODE -ne 0) { throw 'CMX could not start. The previous executable was retained.' }
     Write-Progress -Activity "Installing CMX $Version" -Completed
-    Write-Host "Installed to $target" -ForegroundColor Green
-    Write-Host 'Open CMX from the Start menu, or type cmx in a new terminal.'
+    Write-Host "✓ Installed $versionOut to $target (SHA-256 verified)" -ForegroundColor Green
     if (!$SkipSetup) {
         & $target setup --ask-connect-ready
         if ($LASTEXITCODE -ne 0) { throw 'CMX is installed, but setup needs attention. Run cmx setup --ask-connect-ready in an interactive terminal to retry.' }
-        & $target harness verify
+        $verifyOut = (& $target harness verify 2>&1)
         if ($LASTEXITCODE -ne 0) {
+            if ($verifyOut) { Write-Host ($verifyOut -join "`n") }
             & $target stop | Out-Null
             throw 'Automatic configuration was rolled back because the CMX gateway was unavailable.'
         }
+    } else {
+        Write-Host "Run 'cmx' in a new terminal to open the dashboard."
     }
-    Write-Host 'Next: cmx status | cmx setup | cmx help'
 } finally {
     Remove-Item -LiteralPath $scratch -Recurse -Force
 }

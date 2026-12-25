@@ -41,7 +41,7 @@ case "$OS" in
     ;;
 esac
 
-echo "Installing CMX for ${OS}/${ARCH}..."
+echo "● Installing CMX (${OS}/${ARCH})..."
 
 # Determine download URL
 if [ "$VERSION" = "latest" ]; then
@@ -73,7 +73,6 @@ if [ -n "${GITHUB_TOKEN:-}" ]; then
 fi
 
 # Download
-echo "Downloading cmx-${OS}-${ARCH} from ${REPO} (${VERSION})..."
 DOWNLOAD_SUCCESS=0
 
 # Interactive terminals get curl's transfer bar; piped output stays plain.
@@ -140,8 +139,7 @@ fi
 # were actually written, without a spinner, timer-derived percentage, or a
 # continuously redrawn progress bar. It is equally safe when stdout is piped.
 DOWNLOADED_BYTES="$(wc -c < "${TMP_DIR}/cmx" | tr -d '[:space:]')"
-echo "Downloaded ${DOWNLOADED_BYTES} bytes."
-echo "Verifying release checksum..."
+echo "  Downloaded ${DOWNLOADED_BYTES} bytes."
 
 # Verify the downloaded artifact against the release checksum before executing it.
 CHECKSUM_URL="https://github.com/${REPO}/releases/download/${VERSION}/SHA256SUMS"
@@ -196,17 +194,14 @@ fi
 CMX_VERSION_STR="$("${TMP_DIR}/cmx" --version)"
 
 # Install
-echo "Installing verified binary..."
 if [ -w "$INSTALL_DIR" ]; then
   mv "${TMP_DIR}/cmx" "${INSTALL_DIR}/cmx"
 else
-  echo "Installing to ${INSTALL_DIR} (requires sudo)..."
   sudo mv "${TMP_DIR}/cmx" "${INSTALL_DIR}/cmx"
 fi
 
-echo ""
-echo "✓ ${CMX_VERSION_STR} installed to ${INSTALL_DIR}/cmx"
-echo ""
+CMX_VER="${CMX_VERSION_STR#cmx version }"
+echo "✓ Installed ${CMX_VER} to ${INSTALL_DIR}/cmx (SHA-256 verified)"
 
 configure_shell_path() {
   if [ "${CMX_NO_MODIFY_PATH:-0}" = "1" ]; then
@@ -259,7 +254,7 @@ configure_shell_path() {
     fi
   fi
 
-  configured_any=0
+  configured_files=""
   for target_file in $targets; do
     if [ -f "$target_file" ] && (grep -F -q "$INSTALL_DIR" "$target_file" 2>/dev/null || \
        grep -F -q "$dir_expr" "$target_file" 2>/dev/null || \
@@ -279,8 +274,11 @@ configure_shell_path() {
       "$HOME"/*) target_display="~/${target_file#$HOME/}" ;;
       *) target_display="$target_file" ;;
     esac
-    echo "✓ Added ${dir_display} to PATH in ${target_display}"
-    configured_any=1
+    if [ -z "$configured_files" ]; then
+      configured_files="$target_display"
+    else
+      configured_files="${configured_files}, ${target_display}"
+    fi
   done
 
   if [ "$user_shell" = "fish" ] || [ -d "$HOME/.config/fish" ]; then
@@ -297,20 +295,18 @@ configure_shell_path() {
         printf '    set -gx PATH "%s" $PATH\n' "$dir_expr"
         printf 'end\n'
       } >> "$fish_config"
-      echo "✓ Added ${dir_display} to PATH in ~/.config/fish/config.fish"
-      configured_any=1
+      if [ -z "$configured_files" ]; then
+        configured_files="~/.config/fish/config.fish"
+      else
+        configured_files="${configured_files}, ~/.config/fish/config.fish"
+      fi
     fi
   fi
 
   export PATH="${INSTALL_DIR}:${PATH}"
 
-  if [ "$configured_any" -eq 1 ]; then
-    echo "  Run 'source ~/.bashrc' (or restart your terminal) to use 'cmx' from anywhere."
-    echo ""
-  else
-    echo "Notice: ${dir_display} is configured in your shell profile, but not yet loaded in this session."
-    echo "  Run 'export PATH=\"${INSTALL_DIR}:\$PATH\"' or restart your terminal."
-    echo ""
+  if [ -n "$configured_files" ]; then
+    echo "✓ Added ${dir_display} to PATH (${configured_files})"
   fi
 }
 
@@ -328,19 +324,20 @@ if [ "${CMX_SKIP_START:-0}" != "1" ]; then
   fi
   # Install systemd user autostart service if systemd is available
   if [ "$(uname -s)" = "Linux" ]; then
-    "${INSTALL_DIR}/cmx" service install 2>/dev/null || true
+    "${INSTALL_DIR}/cmx" service install >/dev/null 2>&1 || true
     systemd_user_dir="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user"
     if [ -f "${systemd_user_dir}/cmx.service" ]; then
       mkdir -p "${systemd_user_dir}/default.target.wants"
       ln -sf "${systemd_user_dir}/cmx.service" "${systemd_user_dir}/default.target.wants/cmx.service"
       if command -v systemctl >/dev/null 2>&1; then
-        systemctl --user daemon-reload 2>/dev/null || true
-        systemctl --user start cmx 2>/dev/null || true
+        systemctl --user daemon-reload >/dev/null 2>&1 || true
+        systemctl --user start cmx >/dev/null 2>&1 || true
       fi
     fi
   fi
-  if ! "${INSTALL_DIR}/cmx" harness verify; then
-    "${INSTALL_DIR}/cmx" stop || true
+  if ! "${INSTALL_DIR}/cmx" harness verify > "${TMP_DIR}/verify.log" 2>&1; then
+    cat "${TMP_DIR}/verify.log"
+    "${INSTALL_DIR}/cmx" stop >/dev/null 2>&1 || true
     echo "Automatic configuration was rolled back because the CMX gateway was unavailable."
     exit 1
   fi
