@@ -412,7 +412,15 @@ jobs:
             exit 1
           fi
           npm publish "$tarball" --access public --tag latest --registry https://registry.npmjs.org/ --logs-max=0
-          published_version="$(npm view "@compressius/cmx@${CMX_RELEASE_VERSION#v}" version --registry https://registry.npmjs.org/)"
-          latest_version="$(npm view @compressius/cmx dist-tags.latest --registry https://registry.npmjs.org/)"
+          published_version=""
+          latest_version=""
+          for _ in $(seq 1 12); do
+            published_version="$(npm view "@compressius/cmx@${CMX_RELEASE_VERSION#v}" version --registry https://registry.npmjs.org/ 2>/dev/null || true)"
+            latest_version="$(npm view @compressius/cmx dist-tags.latest --registry https://registry.npmjs.org/ 2>/dev/null || true)"
+            if [ "$published_version" = "${CMX_RELEASE_VERSION#v}" ] && [ "$latest_version" = "${CMX_RELEASE_VERSION#v}" ]; then
+              break
+            fi
+            sleep 10
+          done
           test "$published_version" = "${CMX_RELEASE_VERSION#v}"
           test "$latest_version" = "${CMX_RELEASE_VERSION#v}"
