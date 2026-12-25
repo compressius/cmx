@@ -348,14 +348,16 @@ jobs:
             echo "Public checkout is unexpectedly dirty; refusing to update installers." >&2
             exit 1
           }
-          testy_before="$(sha256sum install-testy.sh | cut -d' ' -f1)"
-          nightly_before="$(sha256sum install-nightly.sh | cut -d' ' -f1)"
+          testy_before="$([ -f install-testy.sh ] && sha256sum install-testy.sh | cut -d' ' -f1 || true)"
+          nightly_before="$([ -f install-nightly.sh ] && sha256sum install-nightly.sh | cut -d' ' -f1 || true)"
+          pr_before="$([ -f install-pr.sh ] && sha256sum install-pr.sh | cut -d' ' -f1 || true)"
           cp "$release_dir/install.sh" install.sh
           cp "$release_dir/install.ps1" install.ps1
           cp "$release_dir/README.md" README.md
           cp "$release_dir/LICENSE" LICENSE
-          test "$testy_before" = "$(sha256sum install-testy.sh | cut -d' ' -f1)"
-          test "$nightly_before" = "$(sha256sum install-nightly.sh | cut -d' ' -f1)"
+          test "$testy_before" = "$([ -f install-testy.sh ] && sha256sum install-testy.sh | cut -d' ' -f1 || true)"
+          test "$nightly_before" = "$([ -f install-nightly.sh ] && sha256sum install-nightly.sh | cut -d' ' -f1 || true)"
+          test "$pr_before" = "$([ -f install-pr.sh ] && sha256sum install-pr.sh | cut -d' ' -f1 || true)"
           git diff --check
           git add -- install.sh install.ps1 README.md LICENSE
           if git diff --cached --quiet; then
